@@ -20,7 +20,7 @@ diff --git a/drivers/pci/controller/dwc/pcie-dw-rockchip.c b/drivers/pci/control
 index 111111111111..222222222222 100644
 --- a/drivers/pci/controller/dwc/pcie-dw-rockchip.c
 +++ b/drivers/pci/controller/dwc/pcie-dw-rockchip.c
-@@ -722,13 +722,26 @@ static void rockchip_pcie_set_controller_mode(struct rockchip_pcie *rockchip, u3
+@@ -711,13 +711,26 @@ static void rockchip_pcie_set_controller_mode(struct rockchip_pcie *rockchip, u3
  	rockchip_pcie_writel_apb(rockchip, PCIE_CLIENT_SET_MODE(mode), PCIE_CLIENT_GENERAL_CON);
  }
  
@@ -48,7 +48,7 @@ index 111111111111..222222222222 100644
  
  	if (!IS_ENABLED(CONFIG_PCIE_ROCKCHIP_DW_HOST))
  		return -ENODEV;
-@@ -780,7 +793,6 @@ static int rockchip_pcie_configure_ep(struct platform_device *pdev,
+@@ -769,7 +782,6 @@ static int rockchip_pcie_configure_ep(struct platform_device *pdev,
  {
  	struct device *dev = &pdev->dev;
  	int irq, ret;
@@ -56,7 +56,7 @@ index 111111111111..222222222222 100644
  
  	if (!IS_ENABLED(CONFIG_PCIE_ROCKCHIP_DW_EP))
  		return -ENODEV;
-@@ -820,10 +832,7 @@ static int rockchip_pcie_configure_ep(struct platform_device *pdev,
+@@ -809,10 +821,7 @@ static int rockchip_pcie_configure_ep(struct platform_device *pdev,
  
  	pci_epc_init_notify(rockchip->pci.ep.epc);
  

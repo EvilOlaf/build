@@ -1,7 +1,7 @@
-From 1a1a95e06aec1028aa97385caa801b8f942888d4 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Maximilian Riedl <mr-kernel@mailbox.org>
 Date: Tue, 22 Dec 2026 15:54:32 +0100
-Subject: [PATCH] arm64: dts: rockchip: add gpio-line-names to rk3568-rock-3a
+Subject: arm64: dts: rockchip: add gpio-line-names to rk3568-rock-3a
 
 Add general-purpose header pin names as described in the
 Radxa documentation[1]. Tools like 'gpioinfo' show these
@@ -15,18 +15,11 @@ On the following pins routing differs for boards labeled v1.2:
 
 Signed-off-by: Maximilian Riedl <mr-kernel@mailbox.org>
 ---
-checkpatch --strict showed a warning for the URL line.
-W=1 dtb build and dtbs_check are clean.
-gpioinfo shows the named lines as described in the DT.
-dt-check-style adds no new warning.
-The patch was written and tested on hw by myself, an
-AI assistant reviewed the changes and ran the checks.
-
- .../boot/dts/rockchip/rk3568-rock-3a.dts      | 72 +++++++++++++++++++
+ arch/arm64/boot/dts/rockchip/rk3568-rock-3a.dts | 72 ++++++++++
  1 file changed, 72 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/rockchip/rk3568-rock-3a.dts b/arch/arm64/boot/dts/rockchip/rk3568-rock-3a.dts
-index 9214e38648f25..a7fd8a15e4e70 100644
+index 111111111111..222222222222 100644
 --- a/arch/arm64/boot/dts/rockchip/rk3568-rock-3a.dts
 +++ b/arch/arm64/boot/dts/rockchip/rk3568-rock-3a.dts
 @@ -272,6 +272,78 @@ &gmac1m1_clkinout
@@ -108,8 +101,6 @@ index 9214e38648f25..a7fd8a15e4e70 100644
  &gpu {
  	mali-supply = <&vdd_gpu>;
  	status = "okay";
-
-base-commit: 742bc5bf1c12d4ca86de3d45fc3347781332dd54
 -- 
-2.43.0
+Armbian
 
