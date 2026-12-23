@@ -4,9 +4,13 @@ Date: Sat, 18 Jan 2025 20:05:27 +0100
 Subject: phy: fix OTG host mode
 
 Recent Allwinner SoCs shares the phy0 between a MUSB controller and a HCI controllers.
+
+Ignore the mode requests of the controllers only when dr_mode is "otg".
+Boards such as the BigTreeTech CB1 set dr_mode "peripheral" and also enable
+EHCI0/OHCI0. They need the host request of the HCI to use port 0 as host.
 ---
- drivers/phy/allwinner/phy-sun4i-usb.c | 94 ++++++++++
- 1 file changed, 94 insertions(+)
+ drivers/phy/allwinner/phy-sun4i-usb.c | 92 ++++++++++
+ 1 file changed, 92 insertions(+)
 
 diff --git a/drivers/phy/allwinner/phy-sun4i-usb.c b/drivers/phy/allwinner/phy-sun4i-usb.c
 index 111111111111..222222222222 100644
@@ -69,25 +73,23 @@ index 111111111111..222222222222 100644
  	if (!phy->vbus || !phy->regulator_on)
  		return 0;
  
-@@ -545,6 +567,17 @@ static int sun4i_usb_phy_set_mode(struct phy *_phy,
+@@ -545,6 +567,15 @@ static int sun4i_usb_phy_set_mode(struct phy *_phy,
  		return -EINVAL;
  	}
  
-+	if (data->cfg->phy0_dual_route) {
-+		/*
-+		 * On dual-route SoCs the mux route selects the controller.
-+		 * Ignore requests from the other controller. Host-only boards
-+		 * have no OTG role change, so keep their host mode request.
-+		 */
-+		if (!(new_mode == USB_DR_MODE_HOST &&
-+		      data->dr_mode == USB_DR_MODE_HOST))
-+			return 0;
-+	}
++	/*
++	 * In OTG mode on dual-route SoCs the mux route selects the controller,
++	 * so ignore mode requests from the controllers. Honour them in any
++	 * other mode: boards with dr_mode "peripheral" and EHCI0/OHCI0 enabled
++	 * need the host request to route phy0 to the HCIs.
++	 */
++	if (data->cfg->phy0_dual_route && data->dr_mode == USB_DR_MODE_OTG)
++		return 0;
 +
  	if (new_mode != data->dr_mode) {
  		dev_info(&_phy->dev, "Changing dr_mode to %d\n", new_mode);
  		data->dr_mode = new_mode;
-@@ -576,15 +609,45 @@ static const struct phy_ops sun4i_usb_phy_ops = {
+@@ -576,15 +607,45 @@ static const struct phy_ops sun4i_usb_phy_ops = {
  
  static void sun4i_usb_phy0_reroute(struct sun4i_usb_phy_data *data, int id_det)
  {
@@ -133,7 +135,7 @@ index 111111111111..222222222222 100644
  	}
  	writel(regval, data->base + REG_PHY_OTGCTL);
  }
-@@ -612,6 +675,33 @@ static void sun4i_usb_phy0_id_vbus_det_scan(struct work_struct *work)
+@@ -612,6 +673,33 @@ static void sun4i_usb_phy0_id_vbus_det_scan(struct work_struct *work)
  		return;
  	}
  
@@ -167,7 +169,7 @@ index 111111111111..222222222222 100644
  	force_session_end = data->force_session_end;
  	data->force_session_end = false;
  
-@@ -660,6 +750,10 @@ static void sun4i_usb_phy0_id_vbus_det_scan(struct work_struct *work)
+@@ -660,6 +748,10 @@ static void sun4i_usb_phy0_id_vbus_det_scan(struct work_struct *work)
  			sun4i_usb_phy0_reroute(data, id_det);
  	}
  
