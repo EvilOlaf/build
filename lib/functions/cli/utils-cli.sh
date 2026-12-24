@@ -301,7 +301,8 @@ function produce_relaunch_parameters() {
 
 function cli_standard_relaunch_docker_or_sudo() {
 	display_alert "Gonna relaunch" "EUID: ${EUID} -- PREFER_DOCKER:${PREFER_DOCKER}" "debug"
-	if [[ "${EUID}" == "0" ]]; then # we're already root. Either running as real root, or already sudo'ed.
+	# Root with an explicit PREFER_DOCKER=yes takes the Docker path below. The relaunch sets PREFER_DOCKER=no, so the container does not loop.
+	if [[ "${EUID}" == "0" && "${PREFER_DOCKER:-no}" != "yes" ]]; then # we're already root. Either running as real root, or already sudo'ed.
 		if [[ "${ARMBIAN_RELAUNCHED}" != "yes" && "${ALLOW_ROOT}" != "yes" ]]; then
 			display_alert "PROBLEM: don't run ./compile.sh as root or with sudo" "PROBLEM: don't run ./compile.sh as root or with sudo" "err"
 			if [[ -t 0 ]]; then # so... non-interactive builds *can* run as root. It's not supported, you'll get an error, but we'll proceed.
@@ -309,7 +310,7 @@ function cli_standard_relaunch_docker_or_sudo() {
 			fi
 		fi
 		display_alert "Already running as root" "great, running '${ARMBIAN_COMMAND}' normally" "debug"
-	else # not root.
+	else # not root, or root that asks for Docker.
 		# add params when relaunched under docker or sudo
 		ARMBIAN_CLI_RELAUNCH_PARAMS+=(["SET_OWNER_TO_UID"]="${EUID}") # Pass the current UID to any further relaunchings
 		ARMBIAN_CLI_RELAUNCH_PARAMS+=(["PREFER_DOCKER"]="no")         # make sure we don't loop forever when relaunching.

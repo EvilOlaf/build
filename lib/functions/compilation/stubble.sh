@@ -16,6 +16,14 @@ function add_host_dependencies__stubble_dependencies() {
 	EXTRA_BUILD_DEPS+=("python3-pyelftools")
 	EXTRA_BUILD_DEPS+=("python3-libfdt")
 	EXTRA_BUILD_DEPS+=("systemd-ukify")
+	# stubble includes C library headers. A cross build needs the headers of the target.
+	# riscv64 gets them in early_prepare_host_dependencies.
+	if [[ "${ARCH}" != "${HOSTARCH}" ]]; then
+		case "${ARCH}" in
+			arm64) EXTRA_BUILD_DEPS+=("cross-arm64::libc6-dev-arm64-cross") ;;
+			amd64) EXTRA_BUILD_DEPS+=("cross-amd64::libc6-dev-amd64-cross") ;;
+		esac
+	fi
 }
 
 # Stubble source configuration. Globals, because artifact_prepare_version() needs

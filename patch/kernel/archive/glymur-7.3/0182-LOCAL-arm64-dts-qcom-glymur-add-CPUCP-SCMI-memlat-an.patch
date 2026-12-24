@@ -1,0 +1,39 @@
+From 25e475b11c69f4711b12731e45efe972caef0a88 Mon Sep 17 00:00:00 2001
+From: scalpel4k <scalpel4k@gmail.com>
+Date: Wed, 18 Nov 2026 08:34:24 +0100
+Subject: [PATCH] LOCAL: arm64: dts: qcom: glymur: add the SPEL node
+
+>From Qualcomm's qcom-7.3 branch (github.com/qualcomm-linux/kernel,
+ee11c5b10): power-limits@ef3b000 for the SPEL powercap driver.
+
+[Trimmed for the A16: the CPUCP mailbox, SRAM and scmi-1 (vendor
+ protocol 0x80) nodes are dropped with the memlat driver, which never
+ loaded here.]
+---
+ arch/arm64/boot/dts/qcom/glymur.dtsi | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/glymur.dtsi b/arch/arm64/boot/dts/qcom/glymur.dtsi
+index f4fc60b..b4db417 100644
+--- a/arch/arm64/boot/dts/qcom/glymur.dtsi
++++ b/arch/arm64/boot/dts/qcom/glymur.dtsi
+@@ -6229,6 +6229,16 @@
+ 			};
+ 		};
+ 
++		power-limits@ef3b000 {
++			compatible = "qcom,glymur-spel";
++			reg = <0x0 0x0ef3b000 0x0 0x1000>,
++			      <0x0 0x0ef3d000 0x0 0x1000>,
++			      <0x0 0x0ef3e000 0x0 0x1000>;
++			reg-names = "config",
++				    "constraints",
++				    "nodes";
++		};
++
+ 		tlmm: pinctrl@f100000 {
+ 			compatible = "qcom,glymur-tlmm";
+ 			reg = <0x0 0x0f100000 0x0 0xf00000>;
+-- 
+2.56.0
+

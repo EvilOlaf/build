@@ -1,0 +1,162 @@
+From 354cbdc199eb891e762270895b575bb75e724567 Mon Sep 17 00:00:00 2001
+From: Ritesh Kumar <ritesh.kumar@oss.qualcomm.com>
+Date: Wed, 9 Dec 2026 14:29:30 +0530
+Subject: [PATCH] FROMLIST: phy: qualcomm: qmp-combo: Extract common DP PHY
+ init sequence
+
+Extract the common DP PHY initialization sequence shared between
+qmp_v456_configure_dp_phy() and qmp_v8_configure_dp_phy() into a new
+qmp_combo_configure_dp_phy_common() function.
+
+The common sequence covers:
+- Validation that dp_aux_cfg2 is configured for the platform
+- Writing dp_phy_cfg1 and dp_aux_cfg2 hardware-specific register values
+- Calling configure_dp_mode() for TypeC lane orientation
+- Programming AUX_CFG1, TX lane control registers
+- Invoking configure_dp_clocks() callback
+- PHY_CFG reset/enable sequence
+- Polling COM_C_READY_STATUS and COM_CMN_STATUS for PLL lock
+
+Refactor qmp_v456_configure_dp_phy() to call the common function,
+removing the duplicated initialization code. Update
+qmp_v8_configure_dp_phy() to call qmp_combo_configure_dp_phy_common()
+directly instead of going through qmp_v456_configure_dp_phy().
+
+Signed-off-by: Ritesh Kumar <ritesh.kumar@oss.qualcomm.com>
+Signed-off-by: Mahadevan P <mahadevan.p@oss.qualcomm.com>
+Reviewed-by: Manivannan Sadhasivam <manivannan.sadhasivam@oss.qualcomm.com>
+Tested-by: Jeff Roach <jeff.roach0@gmail.com> # HP OmniBook X 16 (Mahua)
+Tested-by: Luke Macken <luke@phorex.org>
+Signed-off-by: Nabige Aala <nabige.aala@oss.qualcomm.com>
+Link: https://lore.kernel.org/r/20261209-glymur-phy-v3-v7-7-f4fbde8755a0@oss.qualcomm.com
+Signed-off-by: Jesse Casco <jesse.casco@gmail.com>
+---
+ drivers/phy/qualcomm/phy-qcom-qmp-combo.c | 98 ++++++++++++++---------
+ 1 file changed, 58 insertions(+), 40 deletions(-)
+
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+index bcb62231ac35..00deb987cb5e 100644
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+@@ -3763,6 +3763,62 @@ static void qmp_v4_dp_aux_init(struct qmp_combo *qmp)
+ 	       qmp->dp_dp_phy + QSERDES_V4_DP_PHY_AUX_INTERRUPT_MASK);
+ }
+ 
++static int qmp_combo_configure_dp_phy_common(struct qmp_combo *qmp)
++{
++	const struct qmp_phy_cfg *cfg = qmp->cfg;
++	u32 status;
++	int ret;
++
++	if (!cfg->dp_aux_cfg2) {
++		dev_err(qmp->dev, "DP AUX CFG2 value not configured\n");
++		return -EINVAL;
++	}
++
++	writel(cfg->dp_phy_cfg1, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG_1);
++
++	qmp_combo_configure_dp_mode(qmp);
++
++	writel(0x13, qmp->dp_dp_phy + QSERDES_DP_PHY_AUX_CFG1);
++	writel(cfg->dp_aux_cfg2, qmp->dp_dp_phy + QSERDES_DP_PHY_AUX_CFG2);
++
++	writel(0x05, qmp->dp_dp_phy + QSERDES_V4_DP_PHY_TX0_TX1_LANE_CTL);
++	writel(0x05, qmp->dp_dp_phy + QSERDES_V4_DP_PHY_TX2_TX3_LANE_CTL);
++
++	ret = qmp->cfg->configure_dp_clocks(qmp);
++	if (ret)
++		return ret;
++
++	writel(0x01, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
++	writel(0x05, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
++	writel(0x01, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
++	writel(0x09, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
++
++	writel(0x20, qmp->dp_serdes + cfg->regs[QPHY_COM_RESETSM_CNTRL]);
++
++	ret = readl_poll_timeout(qmp->dp_serdes + cfg->regs[QPHY_COM_C_READY_STATUS],
++			status,
++			((status & BIT(0)) > 0),
++			500,
++			10000);
++	if (ret)
++		return ret;
++
++	ret = readl_poll_timeout(qmp->dp_serdes + cfg->regs[QPHY_COM_CMN_STATUS],
++			status,
++			((status & BIT(0)) > 0),
++			500,
++			10000);
++	if (ret)
++		return ret;
++
++	ret = readl_poll_timeout(qmp->dp_serdes + cfg->regs[QPHY_COM_CMN_STATUS],
++			status,
++			((status & BIT(1)) > 0),
++			500,
++			10000);
++	return ret;
++}
++
+ static void qmp_v8_dp_aux_init(struct qmp_combo *qmp)
+ {
+ 	const struct qmp_phy_cfg *cfg = qmp->cfg;
+@@ -3863,48 +3919,10 @@ static int qmp_v456_configure_dp_phy(struct qmp_combo *qmp)
+ 	u32 status;
+ 	int ret;
+ 
+-	writel(0x0f, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG_1);
+-
+-	qmp_combo_configure_dp_mode(qmp);
+-
+-	writel(0x13, qmp->dp_dp_phy + QSERDES_DP_PHY_AUX_CFG1);
+-	writel(0xa4, qmp->dp_dp_phy + QSERDES_DP_PHY_AUX_CFG2);
+-
+-	writel(0x05, qmp->dp_dp_phy + QSERDES_V4_DP_PHY_TX0_TX1_LANE_CTL);
+-	writel(0x05, qmp->dp_dp_phy + QSERDES_V4_DP_PHY_TX2_TX3_LANE_CTL);
+-
+-	ret = qmp->cfg->configure_dp_clocks(qmp);
++	ret = qmp_combo_configure_dp_phy_common(qmp);
+ 	if (ret)
+ 		return ret;
+ 
+-	writel(0x01, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
+-	writel(0x05, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
+-	writel(0x01, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
+-	writel(0x09, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
+-
+-	writel(0x20, qmp->dp_serdes + cfg->regs[QPHY_COM_RESETSM_CNTRL]);
+-
+-	if (readl_poll_timeout(qmp->dp_serdes + cfg->regs[QPHY_COM_C_READY_STATUS],
+-			status,
+-			((status & BIT(0)) > 0),
+-			500,
+-			10000))
+-		return -ETIMEDOUT;
+-
+-	if (readl_poll_timeout(qmp->dp_serdes + cfg->regs[QPHY_COM_CMN_STATUS],
+-			status,
+-			((status & BIT(0)) > 0),
+-			500,
+-			10000))
+-		return -ETIMEDOUT;
+-
+-	if (readl_poll_timeout(qmp->dp_serdes + cfg->regs[QPHY_COM_CMN_STATUS],
+-			status,
+-			((status & BIT(1)) > 0),
+-			500,
+-			10000))
+-		return -ETIMEDOUT;
+-
+ 	writel(0x19, qmp->dp_dp_phy + QSERDES_DP_PHY_CFG);
+ 
+ 	if (readl_poll_timeout(qmp->dp_dp_phy + cfg->regs[QPHY_DP_PHY_STATUS],
+@@ -3996,7 +4014,7 @@ static int qmp_v8_configure_dp_phy(struct qmp_combo *qmp)
+ 	u32 status;
+ 	int ret;
+ 
+-	ret = qmp_v456_configure_dp_phy(qmp);
++	ret = qmp_combo_configure_dp_phy_common(qmp);
+ 	if (ret < 0)
+ 		return ret;
+ 

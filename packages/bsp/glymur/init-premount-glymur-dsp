@@ -1,0 +1,115 @@
+#!/bin/sh
+# Start the DSPs of a Qualcomm Glymur laptop before the root file system is mounted.
+#
+# The DSP start can disconnect and reconnect USB devices. A root disk on USB
+# must not be in use at that time. The DSP driver also reads its firmware only
+# one time, so the firmware must be in the initramfs.
+# Source of the rule and of the load order: FixItFoundry/zenbook-a16-linux,
+# packaging/zenbook-a16-hooks/dsp-policy.sh.
+#
+# Kernel parameter glymur.dsp=off: no DSP start in this boot.
+# This script never stops the boot.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+# The variables are for tests.
+sysfs="${GLYMUR_DSP_SYSFS:-/sys}"
+procfs="${GLYMUR_DSP_PROC:-/proc}"
+rundir="${GLYMUR_DSP_RUN:-/run}"
+firmware_dir="${GLYMUR_DSP_FIRMWARE:-/lib/firmware}"
+kmsg="${GLYMUR_DSP_KMSG:-/dev/kmsg}"
+timeout="${GLYMUR_DSP_TIMEOUT:-60}"
+driver="qcom_q6v5_pas"
+
+say() {
+	echo "glymur-dsp: $*"
+	[ -w "${kmsg}" ] && echo "glymur-dsp: $*" > "${kmsg}"
+	return 0
+}
+
+# Keep the DSP driver blocked after the switch to the root file system.
+block_driver() {
+	mkdir -p "${rundir}/modprobe.d"
+	echo "blacklist ${driver}" > "${rundir}/modprobe.d/glymur-dsp.conf"
+}
+
+# The shell drops the NUL bytes between the entries. That is sufficient for a match.
+[ -r "${sysfs}/firmware/devicetree/base/compatible" ] || exit 0
+machine="$(cat "${sysfs}/firmware/devicetree/base/compatible")"
+case "${machine}" in
+*qcom,glymur*) ;;
+*) exit 0 ;;
+esac
+
+case " $(cat "${procfs}/cmdline") " in
+*" glymur.dsp=off "*)
+	say "the DSPs stay off in this boot (glymur.dsp=off)"
+	block_driver
+	exit 0
+	;;
+esac
+
+# The speaker codec driver must be there before the DSPs start the SoundWire bus.
+modprobe -q snd_soc_wsa884x || say "the speaker codec driver did not load"
+modprobe -q qcom_pd_mapper
+if ! modprobe -q "${driver}"; then
+	say "the driver ${driver} did not load: no DSP start in this boot"
+	block_driver
+	exit 0
+fi
+
+# Without firmware in the initramfs, the DSPs stay off and nothing is to wait for.
+have_firmware=no
+case "${machine}" in
+*asus,zenbook-a16-ux3607oa*)
+	for file in "${firmware_dir}"/qcom/glymur/ASUSTeK/UX3607OA/qcadsp8480.mbn*; do
+		[ -e "${file}" ] && have_firmware=yes
+	done
+	;;
+esac
+if [ "${have_firmware}" = no ]; then
+	say "no DSP firmware in the initramfs: the DSPs stay off"
+	exit 0
+fi
+
+count=0
+while [ "${count}" -lt "${timeout}" ]; do
+	adsp=""
+	cdsp=""
+	for rproc in "${sysfs}"/class/remoteproc/remoteproc*; do
+		[ -r "${rproc}/name" ] && [ -r "${rproc}/state" ] || continue
+		read -r name < "${rproc}/name"
+		read -r state < "${rproc}/state"
+		case "${name}" in
+		adsp) adsp="${state}" ;;
+		cdsp) cdsp="${state}" ;;
+		esac
+	done
+	if [ "${adsp}" = running ] && [ "${cdsp}" = running ]; then
+		break
+	fi
+	if [ "${adsp}" = crashed ] || [ "${cdsp}" = crashed ]; then
+		break
+	fi
+	sleep 1
+	count=$((count + 1))
+done
+
+if [ "${adsp}" = running ] && [ "${cdsp}" = running ]; then
+	say "the DSPs run after ${count} s"
+else
+	say "the DSPs are not ready after ${count} s (adsp=${adsp:-absent}, cdsp=${cdsp:-absent}). The boot continues."
+fi
+
+# USB devices can disconnect and reconnect at the DSP start. Wait until that
+# is done, before the boot looks for the root disk.
+if command -v udevadm > /dev/null 2>&1; then
+	udevadm settle --timeout=30
+fi
+exit 0

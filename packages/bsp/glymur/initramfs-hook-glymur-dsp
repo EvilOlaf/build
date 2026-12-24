@@ -1,0 +1,41 @@
+#!/bin/sh
+# initramfs-tools hook for Qualcomm Glymur laptops (Snapdragon X2 Elite).
+#
+# 1. Drivers that MODULES=dep does not find. The device tree links them to the
+#    root disk and to the keyboard as suppliers, not as parent devices.
+# 2. DSP firmware, when it is installed. The DSPs must start before the root
+#    file system is mounted: see scripts/init-premount/glymur-dsp.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+# Absent and built-in modules are skipped.
+for module in \
+	tcsrcc-glymur phy-qcom-qmp-combo phy-qcom-m31-eusb2 \
+	pmic_glink pmic_glink_altmode ucsi_glink ps883x qcom_battmgr pwrseq-pcie-m2 \
+	gpi i2c-qcom-geni i2c-hid-of hid-asus asus-glymur-ec \
+	qrtr-smd qcom_glink_smem qcom_pd_mapper qcom_q6v5_pas snd-soc-wsa884x; do
+	manual_add_modules "${module}"
+done
+
+# DSP firmware and audio topology of the ASUS Zenbook A16. Absent files are skipped.
+for firmware in \
+	qcom/glymur/ASUSTeK/UX3607OA/qcadsp8480.mbn \
+	qcom/glymur/ASUSTeK/UX3607OA/adsp_dtbs.elf \
+	qcom/glymur/ASUSTeK/UX3607OA/qccdsp8480.mbn \
+	qcom/glymur/ASUSTeK/UX3607OA/cdsp_dtbs.elf \
+	qcom/glymur/GLYMUR-ASUS-Zenbook-A16-UX3607OA-tplg.bin; do
+	add_firmware "${firmware}" || true
+done
+
+# The boot script loads the DSP driver in a fixed order. This line stops the
+# automatic load by udev. It is in the initramfs only.
+mkdir -p "${DESTDIR}/etc/modprobe.d"
+echo "blacklist qcom_q6v5_pas" > "${DESTDIR}/etc/modprobe.d/glymur-dsp.conf"

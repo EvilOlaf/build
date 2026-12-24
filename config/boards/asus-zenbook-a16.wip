@@ -1,0 +1,10 @@
+# Qualcomm Snapdragon X2 Elite 18 core 24-48GB RAM NVMe WiFi7/BT USB4 HDMI
+declare -g BOARD_NAME="ASUS Zenbook A16"
+declare -g BOARD_VENDOR="asus"
+declare -g BOARD_MAINTAINER=""
+declare -g INTRODUCED="2026"
+declare -g BOARDFAMILY="glymur"
+declare -g KERNEL_TARGET="current"
+declare -g KERNEL_TEST_TARGET="current"
+declare -g BOOTCONFIG="none"
+declare -g IMAGE_PARTITION_TABLE="gpt"

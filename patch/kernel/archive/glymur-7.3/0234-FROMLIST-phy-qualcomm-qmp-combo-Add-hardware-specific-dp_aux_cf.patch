@@ -1,0 +1,162 @@
+From 1477b81e6896abcfd4d7f77ab40f28067aed6d4b Mon Sep 17 00:00:00 2001
+From: Ritesh Kumar <ritesh.kumar@oss.qualcomm.com>
+Date: Wed, 9 Dec 2026 14:29:28 +0530
+Subject: [PATCH] FROMLIST: phy: qualcomm: qmp-combo: Add hardware-specific
+ dp_aux_cfg2 and dp_phy_cfg1 fields
+
+Add dp_aux_cfg2 and dp_phy_cfg1 fields to qmp_phy_cfg to allow
+hardware-specific DP PHY register values to be specified per-platform
+rather than hardcoded in the configure functions.
+
+Define named constants QSERDES_DP_PHY_AUX_CFG2_V456/V8 and
+QSERDES_DP_PHY_CFG1_V456/V8 for better readability and maintainability.
+
+Populate the new fields in all existing DP PHY cfg structures:
+- V456-based platforms (sar2130p, sc8180x, sc8280xp, x1e80100, sm8250,
+  sm8350, sm8475, sm8550, sm8650, sm8750) use V456 constants
+- Glymur (V8) uses V8 constants
+
+Signed-off-by: Ritesh Kumar <ritesh.kumar@oss.qualcomm.com>
+Signed-off-by: Mahadevan P <mahadevan.p@oss.qualcomm.com>
+Tested-by: Jeff Roach <jeff.roach0@gmail.com> # HP OmniBook X 16 (Mahua)
+Tested-by: Luke Macken <luke@phorex.org>
+Signed-off-by: Nabige Aala <nabige.aala@oss.qualcomm.com>
+Link: https://lore.kernel.org/r/20261209-glymur-phy-v3-v7-5-f4fbde8755a0@oss.qualcomm.com
+[jc: dropped nord_usb3dpphy_cfg hunk, not present in 7.3.6]
+Signed-off-by: Jesse Casco <jesse.casco@gmail.com>
+---
+ drivers/phy/qualcomm/phy-qcom-qmp-combo.c | 37 ++++++++++++++++++++++-
+ 1 file changed, 36 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+index 30c7a37162f6..45cf36c5b9e7 100644
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+@@ -2479,6 +2479,14 @@ static const struct qmp_combo_lane_mapping dp_data_lanes[] = {
+ 
+ struct qmp_combo;
+ 
++/* DP PHY AUX_CFG2 register values for different hardware versions */
++#define QSERDES_DP_PHY_AUX_CFG2_V456		0xa4
++#define QSERDES_DP_PHY_AUX_CFG2_V8		0x06
++
++/* DP PHY CFG_1 register values for different hardware versions */
++#define QSERDES_DP_PHY_CFG1_V456		0x0f
++#define QSERDES_DP_PHY_CFG1_V8			0x2f
++
+ struct qmp_combo_offsets {
+ 	u16 com;
+ 	u16 txa;
+@@ -2542,6 +2550,12 @@ struct qmp_phy_cfg {
+ 	int (*calibrate_dp_phy)(struct qmp_combo *qmp);
+ 	void (*dp_aux_init)(struct qmp_combo *qmp);
+ 
++	/* DP PHY AUX_CFG2 register value (hardware-specific) */
++	unsigned int dp_aux_cfg2;
++
++	/* DP PHY CFG_1 register value (hardware-specific) */
++	unsigned int dp_phy_cfg1;
++
+ 	/* Set if DP mode configuration should ignore TypeC orientation */
+ 	bool dp_mode_ignore_reverse;
+ 
+@@ -2784,6 +2798,8 @@ static const struct qmp_phy_cfg sar2130p_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.regs			= qmp_v6_usb3phy_regs_layout,
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+@@ -2920,6 +2936,8 @@ static const struct qmp_phy_cfg sc8180x_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+ 	.num_resets		= ARRAY_SIZE(msm8996_usb3phy_reset_l),
+@@ -2966,6 +2984,8 @@ static const struct qmp_phy_cfg sc8280xp_usb43dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+ 	.num_resets		= ARRAY_SIZE(msm8996_usb3phy_reset_l),
+@@ -3011,6 +3031,8 @@ static const struct qmp_phy_cfg x1e80100_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+ 	.num_resets		= ARRAY_SIZE(msm8996_usb3phy_reset_l),
+@@ -3120,6 +3142,8 @@ static const struct qmp_phy_cfg sm8250_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+ 	.num_resets		= ARRAY_SIZE(msm8996_usb3phy_reset_l),
+@@ -3168,6 +3192,8 @@ static const struct qmp_phy_cfg sm8350_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+ 	.num_resets		= ARRAY_SIZE(msm8996_usb3phy_reset_l),
+@@ -3215,6 +3241,8 @@ static const struct qmp_phy_cfg sm8475_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.regs			= qmp_v6_usb3phy_regs_layout,
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+@@ -3260,6 +3288,8 @@ static const struct qmp_phy_cfg sm8550_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.regs			= qmp_v6_usb3phy_regs_layout,
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+@@ -3305,6 +3335,8 @@ static const struct qmp_phy_cfg sm8650_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.regs			= qmp_v6_usb3phy_regs_layout,
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+@@ -3350,6 +3382,8 @@ static const struct qmp_phy_cfg sm8750_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v3_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v4_configure_dp_phy,
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V456,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V456,
+ 
+ 	.regs			= qmp_v8_usb3phy_regs_layout,
+ 	.reset_list		= msm8996_usb3phy_reset_l,
+@@ -3395,7 +3429,8 @@ static const struct qmp_phy_cfg glymur_usb3dpphy_cfg = {
+ 	.configure_dp_tx	= qmp_v4_configure_dp_tx,
+ 	.configure_dp_clocks	= qmp_v8_configure_dp_clocks,
+ 	.configure_dp_phy	= qmp_v8_configure_dp_phy,
+-
++	.dp_aux_cfg2		= QSERDES_DP_PHY_AUX_CFG2_V8,
++	.dp_phy_cfg1		= QSERDES_DP_PHY_CFG1_V8,
+ 	.dp_mode_ignore_reverse	= true,
+ 
+ 	.regs			= qmp_v8_n3_usb43dpphy_regs_layout,
