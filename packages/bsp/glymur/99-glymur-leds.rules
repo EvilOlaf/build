@@ -2,8 +2,9 @@
 # IR camera emitter without root. Keep ir:flash off (0) on boot/probe, and raise
 # OV02C10's default sensor digital_gain (1408 / ~1.38x) for low-light RGB headroom.
 # Source: FixItFoundry/zenbook-a16-linux, tweaks/etc/udev/rules.d/ (commit cff8a4b).
-# Armbian change: the camera gain rule runs only when v4l2-ctl (package v4l-utils) is installed.
+# Armbian changes: the camera gain rule runs only when v4l2-ctl (package v4l-utils) is installed.
+# The mic-mute rule matches each LED colour: the kernel patches renamed orange:micmute to platform::micmute.
 ACTION=="add", SUBSYSTEM=="leds", KERNEL=="asus::kbd_backlight", RUN+="/bin/chgrp video /sys/class/leds/%k/brightness", RUN+="/bin/chmod g+w /sys/class/leds/%k/brightness"
-ACTION=="add", SUBSYSTEM=="leds", KERNEL=="orange:micmute",     RUN+="/bin/chgrp video /sys/class/leds/%k/brightness", RUN+="/bin/chmod g+w /sys/class/leds/%k/brightness"
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*:micmute",          RUN+="/bin/chgrp video /sys/class/leds/%k/brightness", RUN+="/bin/chmod g+w /sys/class/leds/%k/brightness"
 ACTION=="add", SUBSYSTEM=="leds", KERNEL=="ir:flash*", ATTR{brightness}="0", RUN+="/bin/chgrp video /sys/class/leds/%k/brightness", RUN+="/bin/chmod g+w /sys/class/leds/%k/brightness"
 ACTION=="add", SUBSYSTEM=="video4linux", KERNEL=="v4l-subdev*", ATTR{name}=="ov02c10*", TEST=="/usr/bin/v4l2-ctl", RUN+="/usr/bin/v4l2-ctl -d /dev/%k -c digital_gain=1408"

@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: EvilOlaf <werner@armbian.com>
+Date: Sat, 26 Dec 2026 07:32:39 +0100
+Subject: [PATCH] LOCAL: soc: qcom: pmic_glink_altmode: keep TBT/USB4
+ negotiation off
+
+The Armbian image has no USB4 router firmware (qcom/glymur/usb4.bin is
+not in linux-firmware) and the config leaves USB4_QCOM off. Report the
+installer OS type again, so that USB4 and Thunderbolt devices fall back
+to USB3 and DisplayPort alternate mode.
+
+This restores the state of "soc: qcom: pmic_glink_altmode: Disable
+TBT/USB4 negotiation for now". To test USB4: drop this patch, set
+USB4_QCOM and PCIE_QCOM_USB4, and add the firmware.
+---
+ drivers/soc/qcom/pmic_glink_altmode.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/soc/qcom/pmic_glink_altmode.c b/drivers/soc/qcom/pmic_glink_altmode.c
+index 815ff3522d104..f0f94a01fad59 100644
+--- a/drivers/soc/qcom/pmic_glink_altmode.c
++++ b/drivers/soc/qcom/pmic_glink_altmode.c
+@@ -564,9 +564,10 @@ static void pmic_glink_altmode_enable_worker(struct work_struct *work)
+ 	u32 val = 0;
+ 	int ret;
+ 
++	/* Set OS to installer to restrict USB4/TBT negotiation */
+ 	if (device_is_compatible(altmode->dev, "qcom,glymur-pmic-glink")) {
+-		val = FIELD_PREP(PAN_EN_VERSION, 0) |
+-		      FIELD_PREP(PAN_EN_OS_TYPE, PAN_EN_OS_DEFAULT);
++		val = FIELD_PREP(PAN_EN_VERSION, 1) |
++		      FIELD_PREP(PAN_EN_OS_TYPE, PAN_EN_OS_INSTALLER);
+ 	}
+ 
+ 	ret = pmic_glink_altmode_request(altmode, ALTMODE_PAN_EN, val);
+-- 
+2.47.3
+

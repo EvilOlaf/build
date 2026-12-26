@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xilin Wu <sophon@radxa.com>
+Date: Tue, 7 Jul 2026 16:28:21 +0800
+Subject: [PATCH] firmware: qcom: qseecom: register qcom.tz.tpm application
+
+Register the qcom.tz.tpm QSEE application with QSEECOM so TPM transport
+drivers can bind to the qcom_qseecom.tpm auxiliary device.
+
+The secure application is expected to be loaded by firmware; Linux only
+looks up the existing app ID.
+
+Signed-off-by: Xilin Wu <sophon@radxa.com>
+[a16: list the app after uefisecapp, so that a failing TPM lookup can't stop
+ EFI variables from working]
+
+[Armbian: from https://github.com/r58Playz/linux-a16 (df22217), tpm-qcom-qsee-02-firmware-qcom-qseecom-register-tpm-app.patch; context adapted]
+---
+ drivers/firmware/qcom/qcom_qseecom.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/firmware/qcom/qcom_qseecom.c b/drivers/firmware/qcom/qcom_qseecom.c
+index 320ec2a77524a..02cf2651c97fc 100644
+--- a/drivers/firmware/qcom/qcom_qseecom.c
++++ b/drivers/firmware/qcom/qcom_qseecom.c
+@@ -85,6 +85,7 @@ static int qseecom_client_register(struct platform_device *qseecom_dev,
+  */
+ static const struct qseecom_app_desc qcom_qseecom_apps[] = {
+ 	{ "qcom.tz.uefisecapp", "uefisecapp" },
++	{ "qcom.tz.tpm", "tpm" },
+ };
+ 
+ static int qcom_qseecom_probe(struct platform_device *qseecom_dev)
+-- 
+2.47.3
+

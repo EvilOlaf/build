@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Toshit Chawda <toshit.chawda@gmail.com>
+Date: Wed, 23 Dec 2026 18:11:28 -0800
+Subject: [PATCH] LOCAL: tpm: qcom_qsee: adapt to Glymur
+
+Make the TPM type query a fast SCM call and compare only the low 32 bits.
+That is the form known to work on Glymur, from the tpm_qcom_ftpm driver that
+was validated on an HP OmniBook Ultra 14.
+
+Don't register the TPM as a hardware random number generator. On the A16
+every command takes the TPM app about 170 ms, and the hwrng core keeps
+pulling data. The SoC has its own generator (qcom_rng).
+
+[Armbian: from https://github.com/r58Playz/linux-a16 (df22217), tpm-qcom-qsee-04-local-adapt-to-glymur.patch; context adapted]
+---
+ drivers/char/tpm/tpm_qcom_qsee.c | 7 ++++++-
+ drivers/firmware/qcom/qcom_scm.c | 4 ++--
+ 2 files changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/char/tpm/tpm_qcom_qsee.c b/drivers/char/tpm/tpm_qcom_qsee.c
+index 4f91c0340a513..c1f748eeab03c 100644
+--- a/drivers/char/tpm/tpm_qcom_qsee.c
++++ b/drivers/char/tpm/tpm_qcom_qsee.c
+@@ -364,7 +364,12 @@ static int qcom_tpm_qsee_probe(struct auxiliary_device *aux_dev,
+ 		return PTR_ERR(chip);
+ 
+ 	qtpm->chip = chip;
+-	qtpm->chip->flags |= TPM_CHIP_FLAG_TPM2 | TPM_CHIP_FLAG_SYNC;
++	/*
++	 * Every command costs the TA about 170 ms, and the hwrng core would keep
++	 * asking for random numbers.
++	 */
++	qtpm->chip->flags |= TPM_CHIP_FLAG_TPM2 | TPM_CHIP_FLAG_SYNC |
++			     TPM_CHIP_FLAG_HWRNG_DISABLED;
+ 	auxiliary_set_drvdata(aux_dev, qtpm);
+ 
+ 	ret = tpm_chip_register(qtpm->chip);
+diff --git a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
+index fc5a364d300ad..d7840c5b43ced 100644
+--- a/drivers/firmware/qcom/qcom_scm.c
++++ b/drivers/firmware/qcom/qcom_scm.c
+@@ -2030,11 +2030,11 @@ int qcom_scm_query_tpm_type(u64 *type)
+ 	if (!__scm)
+ 		return -EPROBE_DEFER;
+ 
+-	ret = qcom_scm_call(__scm->dev, &desc, &res);
++	ret = qcom_scm_call_atomic(__scm->dev, &desc, &res);
+ 	if (ret)
+ 		return ret;
+ 
+-	*type = res.result[0];
++	*type = lower_32_bits(res.result[0]);
+ 	return 0;
+ }
+ EXPORT_SYMBOL_GPL(qcom_scm_query_tpm_type);
+-- 
+2.47.3
+

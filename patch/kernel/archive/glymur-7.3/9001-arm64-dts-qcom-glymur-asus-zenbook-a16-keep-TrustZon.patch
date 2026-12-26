@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Toshit Chawda <toshit.chawda@gmail.com>
+Date: Wed, 23 Dec 2026 18:11:28 -0800
+Subject: [PATCH] arm64: dts: qcom: glymur-asus-zenbook-a16: keep TrustZone's
+ OOB QUP clocks on
+
+The firmware leaves GCC_QUPV3_OOB_M_AHB_CLK and GCC_QUPV3_OOB_S0_CLK running
+for TrustZone. Nothing in the device tree uses them, so clk_disable_unused()
+turns both off. The first command to the firmware TPM then stalls for 3.4 s
+and leaves it in failure mode until the next reset, and EFI variable writes
+fail.
+
+List them as protected, so that the clock driver never registers them.
+
+Found and tested on an A16 by burk3:
+https://github.com/burk3/glymur-flake/commit/2c9dbed353
+
+[Armbian: from https://github.com/r58Playz/linux-a16 (df22217), dts-a16-ftpm-clocks.patch; context adapted]
+---
+ .../boot/dts/qcom/glymur-asus-zenbook-a16-ux3607oa.dts   | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/glymur-asus-zenbook-a16-ux3607oa.dts b/arch/arm64/boot/dts/qcom/glymur-asus-zenbook-a16-ux3607oa.dts
+index 331f5bb980048..f9c3e8f747588 100644
+--- a/arch/arm64/boot/dts/qcom/glymur-asus-zenbook-a16-ux3607oa.dts
++++ b/arch/arm64/boot/dts/qcom/glymur-asus-zenbook-a16-ux3607oa.dts
+@@ -822,6 +822,15 @@ &csiphy4_in_ep {
+ 	remote-endpoint = <&ov02c10_out_ep>;
+ };
+ 
++&gcc {
++	/*
++	 * TrustZone reaches its SPI NOR flash over the OOB QUP. The firmware
++	 * TPM and the EFI variable store fail if Linux gates these clocks.
++	 */
++	protected-clocks = <GCC_QUPV3_OOB_M_AHB_CLK>,
++			   <GCC_QUPV3_OOB_S0_CLK>;
++};
++
+ &gpu {
+ 	/*
+ 	 * GLYMUR-A16: requires gpucc_glymur to NOT be blacklisted on the cmdline -
+-- 
+2.47.3
+
