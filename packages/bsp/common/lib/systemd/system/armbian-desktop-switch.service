@@ -3,14 +3,16 @@
 [Unit]
 Description=Armbian desktop switch
 ConditionPathExists=/etc/armbian/desktop/switch
-Wants=network-online.target
-After=network-online.target
+# No Wants= or After= for network-online.target: systemd keeps that order when the
+# condition is false. Each boot then holds all logins until the network is online.
 Before=display-manager.service systemd-user-sessions.service
 # The other package jobs of the first boot wait: no dpkg lock wait here.
 Before=packagekit.service apt-daily.service apt-daily-upgrade.service unattended-upgrades.service armbian-desktop-translations.service
 
 [Service]
 Type=oneshot
+# The switch needs the network. The unit waits for it here, and only when it runs.
+ExecStartPre=-/usr/bin/systemctl start network-online.target
 ExecStart=/usr/lib/armbian/armbian-desktop-switch
 # The script writes its messages to the boot screen or the console itself.
 StandardOutput=journal
