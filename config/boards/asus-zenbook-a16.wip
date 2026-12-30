@@ -21,3 +21,10 @@ function post_family_config__asus_zenbook_a16_libcamera_ipa() {
 	add_packages_to_image libcamera-ipa
 }
 
+# armbian-led-state writes each LED at each boot. Here that switches the keyboard light (EC write)
+# and the IR flash LED of the camera on and off. The unit takes 10 s and logs write errors.
+# No LED of this laptop needs a saved state.
+function pre_customize_image__asus_zenbook_a16_no_led_state() {
+	display_alert "Disabling armbian-led-state service" "${BOARD}" "info"
+	chroot_sdcard systemctl --no-reload disable armbian-led-state.service
+}
