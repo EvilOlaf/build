@@ -9,3 +9,15 @@ declare -g KERNEL_TEST_TARGET="current"
 declare -g BOOTCONFIG="none"
 declare -g IMAGE_PARTITION_TABLE="gpt"
 
+# libcamera has no software ISP without the IPA modules, and the cameras give no picture.
+# The desktop package sets of armbian-config do not have the package. Add it to each image:
+# a desktop that is installed later then has working cameras too.
+# Not on trixie: apt takes the Raspberry Pi build of libcamera 0.8 from the Armbian repository there,
+# and that build does not fit the libcamera 0.4 of the desktop.
+# TODO: add the package to the desktop definitions of armbian-config (configng). It is missing for all boards.
+function post_family_config__asus_zenbook_a16_libcamera_ipa() {
+	[[ -z "${RELEASE}" || "${RELEASE}" == "trixie" ]] && return 0
+	display_alert "Adding libcamera-ipa to the image" "${BOARD}" "info"
+	add_packages_to_image libcamera-ipa
+}
+
