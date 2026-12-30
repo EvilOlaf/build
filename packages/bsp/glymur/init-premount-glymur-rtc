@@ -1,0 +1,62 @@
+#!/bin/sh
+# Set the system clock from the RTC of a Qualcomm Glymur laptop.
+#
+# The RTC is a service of the SoCCP. Its driver registers before the SoCCP is
+# attached, so the kernel cannot read the clock at that time (hctosys fails).
+# This script runs after the DSP start script, which attaches the SoCCP.
+#
+# The clock only moves forward. This script never stops the boot.
+PREREQ="glymur-dsp"
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+# The variables are for tests.
+sysfs="${GLYMUR_RTC_SYSFS:-/sys}"
+kmsg="${GLYMUR_RTC_KMSG:-/dev/kmsg}"
+tries="${GLYMUR_RTC_TRIES:-50}"
+
+say() {
+	echo "glymur-rtc: $*"
+	[ -w "${kmsg}" ] && echo "glymur-rtc: $*" > "${kmsg}"
+	return 0
+}
+
+[ -r "${sysfs}/firmware/devicetree/base/compatible" ] || exit 0
+case "$(cat "${sysfs}/firmware/devicetree/base/compatible")" in
+*qcom,glymur*) ;;
+*) exit 0 ;;
+esac
+
+rtc="${sysfs}/class/rtc/rtc0"
+[ -e "${rtc}/since_epoch" ] || exit 0
+
+# The read fails until the SoCCP answers. One try each 0.1 s, or each second without fractions in sleep.
+step=0.1
+sleep 0.0 2> /dev/null || step=1
+epoch=""
+count=0
+while [ "${count}" -lt "${tries}" ]; do
+	epoch="$(cat "${rtc}/since_epoch" 2> /dev/null)" && [ -n "${epoch}" ] && break
+	epoch=""
+	sleep "${step}"
+	count=$((count + 1))
+done
+if [ -z "${epoch}" ]; then
+	say "no answer from rtc0, the system clock stays as it is"
+	exit 0
+fi
+
+now="$(date +%s)"
+if [ "${epoch}" -gt "${now}" ]; then
+	if date -u -s "@${epoch}" > /dev/null 2>&1; then
+		say "system clock set from rtc0"
+	else
+		say "the system clock could not be set"
+	fi
+fi
+exit 0
