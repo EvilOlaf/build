@@ -1,0 +1,17 @@
+# ASUS Zenbook A16 (UX3607OA): only root can open the I2C bus of the embedded controller (EC).
+#
+# Armbian adds each user to the group i2c. Monitor control libraries (libddcutil, used by
+# KDE PowerDevil) then probe each I2C bus at login and at each display plug. The EC bus has
+# no monitor. The probes only cause failed transfers on it:
+#   geni_i2c a84000.i2c: GPI transfer failed: -5
+# Reads of the EC from user space coincided with a hard reset (FixItFoundry/zenbook-a16-linux,
+# docs/fan-ec-interface.md). The kernel EC driver and the display buses (dpu_dp_aux) are not affected.
+
+# Positive DMI guard so machines without DMI or with another board name skip the rule.
+ATTR{[dmi/id]board_name}=="UX3607OA", GOTO="zenbook_a16_ec_bus_start"
+GOTO="zenbook_a16_ec_bus_end"
+LABEL="zenbook_a16_ec_bus_start"
+
+SUBSYSTEM=="i2c-dev", KERNELS=="a84000.i2c", GROUP="root", MODE="0600"
+
+LABEL="zenbook_a16_ec_bus_end"
