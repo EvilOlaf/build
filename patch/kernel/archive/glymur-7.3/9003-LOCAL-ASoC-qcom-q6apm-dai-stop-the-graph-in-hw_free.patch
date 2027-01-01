@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: EvilOlaf <werner@armbian.com>
+Date: Fri, 1 Jan 2027 13:29:41 +0100
+Subject: [PATCH] LOCAL: ASoC: qcom: q6apm-dai: stop the graph in hw_free
+
+prepare() starts the stream graph and queues the capture buffers. A
+sound server that probes a device does open, hw_params, prepare and
+close, with no trigger. At close, DPCM shuts the back end down first:
+the DSP must close the port graph under a running stream graph.
+
+On the ASUS Zenbook A16 the DSP sometimes gives no answer to that port
+close. Then every later command fails until a reboot:
+
+  qcom-apm gprsvc:service:2:1: CMD timeout for [1001004] opcode
+
+Stop the stream graph in hw_free. The front-end hw_free runs before the
+back-end shutdown.
+
+Assisted-by: Claude:claude-fable-5-2
+---
+ sound/soc/qcom/qdsp6/q6apm-dai.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/sound/soc/qcom/qdsp6/q6apm-dai.c b/sound/soc/qcom/qdsp6/q6apm-dai.c
+index a52ebdb559057..19ab7bb972be2 100644
+--- a/sound/soc/qcom/qdsp6/q6apm-dai.c
++++ b/sound/soc/qcom/qdsp6/q6apm-dai.c
+@@ -560,6 +560,28 @@ static int q6apm_dai_hw_params(struct snd_soc_component *component,
+ 	return 0;
+ }
+ 
++static int q6apm_dai_hw_free(struct snd_soc_component *component,
++			     struct snd_pcm_substream *substream)
++{
++	struct snd_pcm_runtime *runtime = substream->runtime;
++	struct q6apm_dai_rtd *prtd = runtime->private_data;
++
++	/*
++	 * prepare() starts the graph, also when no trigger follows. DPCM
++	 * shuts the back end down before close(). Stop the graph here, so
++	 * that the DSP never closes a port under a running stream graph.
++	 */
++	if (prtd->state) {
++		/* The event handler must not queue more capture buffers. */
++		prtd->state = Q6APM_STREAM_STOPPED;
++		q6apm_graph_stop(prtd->graph);
++		q6apm_free_fragments(prtd->graph, substream->stream);
++		prtd->state = Q6APM_STREAM_IDLE;
++	}
++
++	return 0;
++}
++
+ static int q6apm_dai_memory_map(struct snd_soc_component *component,
+ 				struct snd_pcm_substream *substream,
+ 				int graph_id, bool is_push_pull)
+@@ -1045,6 +1067,7 @@ static const struct snd_soc_component_driver q6apm_fe_dai_component = {
+ 	.pcm_new	= q6apm_dai_pcm_new,
+ 	.pcm_free	= q6apm_dai_pcm_free,
+ 	.hw_params	= q6apm_dai_hw_params,
++	.hw_free	= q6apm_dai_hw_free,
+ 	.pointer	= q6apm_dai_pointer,
+ 	.trigger	= q6apm_dai_trigger,
+ 	.ack		= q6apm_dai_ack,
+-- 
+2.47.3
+
